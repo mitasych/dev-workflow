@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.14.1] - 2026-11-27 Aleksandr Mitasov <mitasych@gmail.com>
+
+### Fixed
+
+- `/workflow-plan` now tells the agent to save the plan in the format the status panel reads, so the
+  plan steps no longer go missing when the agent rewrites the plan after Plan mode. The skill states
+  the format: one `### Step N:` (TDD: `### Cycle N:`) heading per step with its bullets, and related
+  steps grouped by a title prefix such as `### Step 14: [SES] …`. In Plan mode the plan file is
+  written in that format too, the scratchpad gets the same text in full rather than a summary or a
+  link, and the agent then checks the number of step headings against the plan's count. The skill also
+  no longer says the scratchpad is the only file it may write, which contradicted Plan mode, and no
+  longer asks you to confirm a plan you have already approved there. The panel itself is unchanged.
+
 ## [1.14.0] - 2026-11-02 Aleksandr Mitasov <mitasych@gmail.com>
 
 ### Added
