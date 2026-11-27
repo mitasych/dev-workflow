@@ -12,7 +12,7 @@ disable-model-invocation: true
 
 You are performing Step 2 of the development workflow: **Plan**.
 
-> Before executing the instructions Activate Plan mode to ensure read-only execution. Exit Plan mode after reviewing the output to proceed with implementation.
+> Before executing the instructions, activate Plan mode to ensure read-only execution. In Plan mode the harness lets you write only its own plan file, so write the plan there first, then exit Plan mode to ask the user to approve it. Once it is approved, append it to `.workflow/current-issue.md` as **Output** describes.
 
 ## Input
 
@@ -27,7 +27,7 @@ $ARGUMENTS
 - Install dependencies
 - Make git commits
 
-The only file you may write to is `.workflow/current-issue.md` (the scratchpad).
+The only files you may write are the plan file, while Plan mode is on, and `.workflow/current-issue.md` (the scratchpad), once the plan is approved. Without Plan mode, write only the scratchpad.
 
 ## Instructions
 
@@ -102,7 +102,14 @@ Provide a rough estimate:
 
 ## Output
 
-Update `.workflow/current-issue.md` by appending the plan section:
+Update `.workflow/current-issue.md` by appending the plan section.
+
+The workflow panel reads this section, so its format is a contract:
+
+- Each step is its own `### Step N: <title>` heading (TDD: `### Cycle N: <title>`), numbered from 1, under `## Implementation Plan`.
+- Each step has `- **Action**:` and `- **Files**:` bullets (TDD: `- **Files**:` and `- **Minimal change**:`), with each path in backticks. The panel shows the first sentence of the action and the backticked paths.
+- To group related steps, put the group in the title (`### Step 14: [SES] Link the package`), not in extra headings between steps.
+- Never write the steps as a numbered list (`1. **…**`) or point to another file instead of writing them out: the panel then shows no steps. Never put a `#` or `##` heading inside the plan: the panel loses every step after it.
 
 ### Regular mode template:
 
@@ -169,9 +176,13 @@ Update `.workflow/current-issue.md` by appending the plan section:
 - (none if no dependencies)
 ```
 
+**In Plan mode**, write the plan file in the template form above too, so the copy you append to `.workflow/current-issue.md` after approval is the same text: the template in full, every step under its own heading with its bullets. A summary, or a line pointing to the plan file, is not enough.
+
+**After appending**, re-read the last `## Implementation Plan` section and count its `### Step` (TDD: `### Cycle`) headings. The count must equal `**Steps**:` (`**Cycles**:`). If it does not, fix the section before you go on.
+
 Create a `.gitignore` file within the `.workflow` directory containing a single line `*`, if such a file does not already exist.
 
-After saving, display the plan summary and ask for confirmation before proceeding. Suggest:
+After saving, display the plan summary. Without Plan mode, ask for confirmation before proceeding; after a Plan mode approval, do not ask again. Suggest:
 
 - `/workflow-implement` for regular mode
 - `/workflow-test-red` for TDD mode
