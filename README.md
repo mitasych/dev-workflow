@@ -91,7 +91,14 @@ skills use `disable-model-invocation` — and dropping it would let an agent fir
 | 4 | `/workflow-test` | Run the test suite |
 | 5 | `/workflow-review` | AI code review: correctness, style, edge cases |
 | 6 | `/workflow-document` | Update README / CHANGELOG draft / docblocks |
-| 7 | `/workflow-release [major\|minor\|patch] [--dry-run]` | SemVer bump, changelog commit, tag, push |
+| 7 | `/workflow-release [major\|minor\|patch] [--no-bump] [--no-tag] [--dry-run]` | Changelog commit, push; SemVer bump and tag are optional (no tag without a bump) |
+
+**Release options.** `/workflow-release` asks whether to bump the version and then whether to tag it,
+both with **Yes** first. `--no-bump` and `--no-tag` answer in advance, and `major`, `minor` or
+`patch` answers the first question (it cannot be combined with `--no-bump`). Without a bump there is
+no tag: the entry goes under a date heading, which later versioned releases leave in place, and the
+commit subject names no version. The current version is the higher of the latest SemVer tag and the
+highest versioned `CHANGELOG.md` heading.
 
 ### TDD path (`/workflow-plan --tdd`)
 `clarify` → `plan --tdd` → `/workflow-test-red` → `/workflow-implement-green` →

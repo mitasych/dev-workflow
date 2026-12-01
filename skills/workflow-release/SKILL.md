@@ -1,7 +1,7 @@
 ---
 name: workflow-release
-description: "Workflow Step 7/8: SemVer bump, changelog commit, tag, and push"
-argument-hint: "[major | minor | patch] [--dry-run]"
+description: "Workflow Step 7/8: changelog commit, optional SemVer bump and tag, and push"
+argument-hint: "[major | minor | patch] [--no-bump] [--no-tag] [--dry-run]"
 allowed-tools: Bash(git add:*), Bash(git status:*), Bash(git commit:*), Bash(git tag:*), Bash(git log:*), Bash(git push:*), Bash(git diff:*), Bash(cat:*), Bash(grep:*), Bash(ls:*)
 model: sonnet
 disable-model-invocation: true
@@ -10,6 +10,7 @@ disable-model-invocation: true
 # Release
 
 You are performing the final step of the development workflow: **Commit & Tag**.
+The version bump and the tag are both optional.
 This follows a **single-commit + amend flow** to keep the release as one clean commit.
 
 Never add a `Made-with` line. A `Co-authored-by` line only as section 3 Step 4 asks.
@@ -20,12 +21,31 @@ $ARGUMENTS
 
 ## Instructions
 
-### 1. Determine version bump
+### 1. Decide the release
 
-**If a bump type is provided** (`major`, `minor`, `patch`):
+Three runs are allowed. A tag without a bump is not one of them.
 
-- Use it directly.
-  **If no bump type is provided:**
+| Run | Version | Tag |
+|-----|---------|-----|
+| **bump + tag** | new | yes |
+| **bump, no tag** | new | no |
+| **no bump** | none | no |
+
+**First, reject a contradiction.** If a bump type (`major`, `minor`, `patch`) comes with `--no-bump`, stop before reading or changing anything: say that the two conflict and ask for the command again with one of them.
+
+**How to ask a menu.** Where this skill says to ask a menu, use the client's question tool (in Claude Code, `AskUserQuestion`); without one, print the rows as a numbered list. Keep the rows in the order given, wait for the answer, and never choose for the developer. Ask every time, and record nothing.
+
+**Bump or not:**
+
+- **A bump type is provided** → bump. Use it directly.
+- **`--no-bump` is provided** → no bump.
+- **Neither** → ask the menu `Bump the version?`:
+  1. `Yes — bump the version`
+  2. `No — commit the changelog under a date heading; no version, no tag`
+
+**No bump** → there is no tag either: do not ask about one, whether or not `--no-tag` was passed. Skip the rest of this section and section 2.
+
+**Bump with no type provided:**
 
 - Read `.workflow/current-issue.md` for context on what changed.
 
@@ -41,15 +61,34 @@ $ARGUMENTS
 
 - Present your reasoning and **ask for confirmation** before proceeding.
 
-### 2. Find current version
+### 2. Find current version and decide the tag
 
-- Check git tags: `git tag --sort=-v:refname | head -5`
+Only on a bump.
 
-- If no tags exist, start at `v0.1.0`
+- Read both sources. A release made without a tag exists only in the changelog.
+
+  ```bash
+  git tag --sort=-v:refname | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+' | head -5
+  grep -oE '^## \[v?[0-9]+\.[0-9]+\.[0-9]+[^]]*\]' CHANGELOG.md
+  ```
+
+  Date-only headings and `[Unreleased]` carry no version and do not count.
+
+- The current version is the **higher** of the highest SemVer tag and the highest versioned heading. Tags that are not SemVer (such as the `dev-*` tags `/workflow-commit-dev` creates) do not count; the `grep` drops them, so they cannot push the version tags out of the first five. Compare by SemVer precedence, not as text and not by position, ignoring a leading `v`: a pre-release sorts below its release (`1.2.0-rc.1` < `1.2.0`). If the two differ, say so, for example `CHANGELOG.md has 1.15.0, untagged; latest tag is v1.14.1`.
+
+- If neither source has a version, start at `v0.1.0`
 
 - Ask about tag's (version) postfix according to SemVer spec (e.g. `-alpha`, `-beta`, `-rc.1`, `-dev`, etc.)
 
 - Calculate the next version based on the bump type
+
+- **Check that the version is unused.** If it is already a tag or a changelog heading, stop, show which, and ask how to proceed.
+
+- **Name the tag.** `<version>` is the number without `v`. `<tag>` follows the existing tags, with or without the `v`; with no tags, it is `v<version>`.
+
+- **Tag or not:** `--no-tag` → no tag. Otherwise ask the menu `Create tag <tag>?`:
+  1. `Yes — create tag <tag>`
+  2. `No — version in the changelog and commit only`
 
 ### 3. Build commit message
 
@@ -63,11 +102,18 @@ If the Source field says "manual description" or contains no recognizable identi
 
 #### Step 2 — Generate a single-line summary
 
-Analyze the actual code changes since the last tag (or since the start if no tags exist):
+Analyze the actual code changes since the last release, tagged or not (or since the start if there is none).
+
+`<last-release>` is the later of two commits:
+
+- the highest SemVer tag, chosen as in section 2 (read the tags here on a no-bump run, which skips section 2);
+- the commit that added the topmost changelog heading other than `[Unreleased]`, version or date: `git log -1 --format=%H -S'<heading line>' -- CHANGELOG.md`.
+
+The later one has the shorter `git log --oneline <commit>..HEAD`. A heading that is not committed yet returns nothing: use the next one down. Several no-bump runs on one day share a date heading, so leave out changes already listed under it.
 
 ```bash
-git diff --stat <last-tag>..HEAD
-git log --oneline <last-tag>..HEAD
+git diff --stat <last-release>..HEAD
+git log --oneline <last-release>..HEAD
 ```
 
 Write a concise, meaningful summary of **what changed** (not just "release"). Examples:
@@ -76,7 +122,7 @@ Write a concise, meaningful summary of **what changed** (not just "release"). Ex
 - `fix race condition in consumer message ordering`
 - `implement partner CRUD API endpoints`
 
-Lowercase, imperative mood. Budget against the **assembled** subject rather than the summary alone — `chore(PROJ-123): release v1.2.0 — ` spends about 34 characters before the summary starts, so aim near 35 and treat 72 as the ceiling for the finished line.
+Lowercase, imperative mood. Budget against the **assembled** subject rather than the summary alone — `chore(PROJ-123): release v1.2.0 — ` spends about 34 characters before the summary starts, so aim near 35 and treat 72 as the ceiling for the finished line. On a no-bump run only the prefix comes first (`chore(PROJ-123): ` is 17), with the same ceiling.
 
 #### Step 3 — Detect the commit style
 
@@ -96,6 +142,8 @@ Decide the format before assembling. Check in order:
 Ask every time. Do not record the answer — not in the scratchpad, not in a config, not in session memory. A repo that has not adopted the convention should keep being offered it, and re-asking is cheaper than state that goes quietly stale.
 
 #### Step 4 — Assemble the commit message
+
+On a bump, with or without a tag, the subject names the version. For a no-bump run, see **No bump** below.
 
 **House style** (conventional not in use) — unchanged.
 
@@ -148,6 +196,20 @@ happened, not what it was. This skill deliberately has no `--breaking` flag: the
 carries the decision, and a flag able to contradict it would be a second source of truth. In house style there is no `!` and no footer; the version number
 carries the signal alone.
 
+**No bump.** The subject has no release wording and no version:
+
+| Style | With task ID | Without task ID |
+|-------|--------------|-----------------|
+| Conventional | `chore(<TASK-ID>): <summary>` | `chore: <summary>` |
+| House | `<TASK-ID>: <summary>` | `<summary>` |
+
+No version means no major bump to mark a break, so in conventional style ask the menu `Is this a breaking change?`:
+
+1. `No`
+2. `Yes — add ! and a BREAKING CHANGE: footer`
+
+`No` comes first because a false `!` is worse than a missing one. On **Yes**, add `!` before the colon, ask for the footer text and add the `BREAKING CHANGE:` footer. In house style, do not ask and add neither.
+
 **Co-authored-by.** Before composing, ask:
 
 `Add a Co-authored-by line for the agent? (y/N)`
@@ -172,7 +234,9 @@ after the initial commit will never reach the message.
 
   If `--dry-run` is present:
 
-- Show everything that **would** happen: the version, the assembled commit message from section 3, the changelog entry, and the tag.
+- Ask the same questions as a real run; flags and arguments settle them the same way.
+
+- Show everything that **would** happen: the run (bump + tag | bump, no tag | no bump), the version or `none`, the assembled commit message from section 3, the changelog entry, and the tag or `none`.
 
 - Compose the changelog entry as section 5 describes but **display it instead of writing it** — a dry run must leave `CHANGELOG.md` untouched.
 
@@ -187,13 +251,21 @@ after the initial commit will never reach the message.
   git config user.email
   ```
   
-  Store these values. The author **must** appear inline on the version heading — never omit it.
+  Store these values. The author **must** appear inline on the version or date heading — never omit it.
+
+- **No bump** → the heading is the date alone, with the author. It takes the place of `[<version>] - <YYYY-MM-DD>` everywhere below:
+
+  ```markdown
+  ## <YYYY-MM-DD> <git user.name> <<git user.email>>
+  ```
+
+  It **replaces** an `[Unreleased]` heading, including the `## [Unreleased] - <date> <author>` form `/workflow-document` writes: never keep both, and never nest one under the other. If the topmost heading is already today's date heading with the same author, add the entries under it instead of writing a second one. With another author, write a new heading above it.
 
 - If a CHANGELOG draft exists in `.workflow/current-issue.md` → Use it (ensure the heading includes the inline author; rewrite if missing)
 
 - If CHANGELOG.md has an `[Unreleased]` section → Move its contents under the new version heading and replace `[Unreleased]` with the version + date + author
 
-- If no draft exists → Generate one from `git log` since the last tag
+- If no draft exists → Generate one from `git log <last-release>..HEAD` (section 3 Step 2)
   Update CHANGELOG.md:
   
   ```markdown
@@ -208,7 +280,7 @@ after the initial commit will never reach the message.
   ## [2.0.0] - 2026-05-14 Aleksandr Mitasov <mitasych@gmail.com>
   ```
   
-  The inline author is **mandatory** — it must appear on the same line as the version and date in every release entry. Do **not** emit a separate `**Author**:` line below the heading.
+  The inline author is **mandatory** — it must appear on the same line as the version and date (on a no-bump run, the date) in every release entry. Do **not** emit a separate `**Author**:` line below the heading.
 
 - Follow the existing changelog format. If no format exists, use [Keep a Changelog](https://keepachangelog.com/).
 
@@ -216,10 +288,10 @@ after the initial commit will never reach the message.
 
 #### Step 1 — Approve the message and tag
 
-Check first that the tag is actually available:
+If a tag is wanted, check first that it is actually available:
 
 ```bash
-git tag -l "<version>"
+git tag -l "<tag>"
 ```
 
 If it already exists, stop and ask how to proceed — a gate advertising a tag it cannot create
@@ -232,11 +304,12 @@ Proposed commit message:
 
   <the message assembled in section 3, including any BREAKING CHANGE: footer and Co-authored-by trailer>
 
-Style:  <conventional | house> — <how it was decided>
-Staged: <n> file(s)
+Style:   <conventional | house> — <how it was decided>
+Staged:  <n> file(s)
   <file list>
-Tag:    <the tag from Step 4>
-Push:   <yes, to <upstream> | no>
+Version: <version> | none
+Tag:     <tag> | none (<no bump | --no-tag | not chosen>)
+Push:    <yes, to <upstream> | no>
 
 Commit this? (yes / edit / no)
 ```
@@ -286,49 +359,55 @@ Repeat amending until the user is satisfied.
 
 #### Step 4 — Tag the final commit
 
+Only if a tag is wanted. Otherwise create none, and say why: no bump, `--no-tag`, or not chosen.
+
 ```bash
-git tag -a <version> -m "v_<version>"
+git tag -a <tag> -m "v_<version>"
 ```
 
 ### 7. Handle problems
 
 - **Uncommitted changes exist** — Stop. List the uncommitted files and ask whether to include them in a pre-release commit or stash them.
 
-- **Tag already exists** — checked in section 6 Step 1, before the approval gate. Stop there,
-  show the existing tag, and ask how to proceed.
+- **Tag already exists** — only when a tag is wanted; checked in section 6 Step 1, before the
+  approval gate. Stop there, show the existing tag, and ask how to proceed.
+
+- **Version already released** — the version has a changelog heading but maybe no tag. The check
+  in section 2 stops there.
 
 - **Push fails** — Report the error. Don't retry automatically.
-  
-  ### 8. Update scratchpad
-  
-  Append to `.workflow/current-issue.md`:
-  
-  ```markdown
-  ## Release
-  
-  **Version**: <version>
-  **Date**: <date>
-  **Tag**: <version>
-  **Pushed**: yes | no
-  
-  ### Commit
-  ```
 
-- `<sha short>` — <commit subject> (tagged <version>)
-  
-  ```
-  Create a `.gitignore` file within the `.workflow` directory containing a single line `*`, if such a file does not already exist.
-  ```
+### 8. Update scratchpad
+
+Append to `.workflow/current-issue.md`, on every run. The `## Release` heading is required even with no version: the status panel reads it.
+
+```markdown
+## Release
+
+**Version**: <version> | none
+**Date**: <date>
+**Tag**: <tag> | none
+**Pushed**: yes | no
+
+### Commit
+- `<sha short>` — <commit subject> (tagged <tag>)
+```
+
+Leave out `(tagged <tag>)` when there is no tag.
+
+Create a `.gitignore` file within the `.workflow` directory containing a single line `*`, if such a file does not already exist.
 
 ### 9. Done
 
   Display a summary:
 
 ```
-✅ Released v<version>
- Tag: v<version>
+✅ Released v<version>                    (no bump: ✅ Committed changelog <date> (no version))
+ Tag: <tag>                               (omit this line when there is no tag)
  Branch: <branch>
- Pushed: origin/<branch> + tags
+ Pushed: origin/<branch> + tags           (drop "+ tags" when there is no tag)
 ```
+
+Print only the lines that apply, without the notes in parentheses on the right.
 
   If this was the final step of the workflow, note that the issue is complete. The `.workflow/` scratchpad can be cleaned up or kept for reference.
