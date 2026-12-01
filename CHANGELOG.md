@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.15.0] - 2026-12-01 Aleksandr Mitasov <mitasych@gmail.com>
+
+### Added
+
+- The version bump and the tag in `/workflow-release` are now optional. You can release with a bump
+  and a tag, with a bump and no tag, or with neither; a tag without a bump is not offered. The skill
+  asks `Bump the version?` and then whether to create the tag, as menus with **Yes** first.
+  `--no-bump` and `--no-tag` answer these questions in advance, and a `major`, `minor` or `patch`
+  argument answers the first one. A bump type together with `--no-bump` is rejected.
+- A run with no bump still commits through the same approval step. Its changelog entry goes under a
+  date heading (`## <date> <name> <email>`), which replaces `[Unreleased]`, and its subject has no
+  version or release wording (`chore(PROJ-123): <summary>`). Later versioned releases leave these
+  entries where they are. With Conventional Commits, the skill asks whether the change is breaking,
+  with **No** first.
+
+### Changed
+
+- A plain `/workflow-release` now asks about the bump and the tag. Answering **Yes** to both releases
+  as before. The approval step also shows a `Version:` line.
+- The current version is now the higher of the latest version tag and the highest versioned
+  changelog heading, so a release made without a tag still counts. The skill tells you when the two
+  differ, and stops if the next version is already a tag or a heading.
+- The commit summary and a generated changelog entry now cover the changes since the last release,
+  tagged or not.
+
+### Fixed
+
+- `/workflow-release` now considers only SemVer tags when it looks for the current version, so other
+  tags, such as the `dev-*` tags from `/workflow-commit-dev`, can no longer hide your version tags.
+- The skill's scratchpad and summary instructions are no longer nested inside its push-failure note
+  or split by broken code blocks.
+
 ## [1.14.1] - 2026-11-27 Aleksandr Mitasov <mitasych@gmail.com>
 
 ### Fixed
