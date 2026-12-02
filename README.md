@@ -152,7 +152,7 @@ and Copilot do not read it; the skills work there unchanged, without the panel.
 
 - **Band** — always above the prompt while a scratchpad exists: the issue, then the workflow steps
   (Regular or TDD, per the plan's mode) as `✓clarify ✓plan ▸implement ~3/5 ·review …` — ✓ done,
-  ▸ current (with plan progress while building), ✗ failed, · pending. A band another mod draws beneath this
+  ▸ current (with plan progress while building), ✗ failed, · pending (or a partial step that is not current). A band another mod draws beneath this
   one stays, under it. The reverse is up to that mod: one that draws its band without keeping what is
   beneath it hides this band whenever it loads above it.
 - **Panel** — `/workflow-panel` shows or hides the detail: acceptance-criteria progress (a count per
@@ -169,6 +169,12 @@ and Copilot do not read it; the skills work there unchanged, without the panel.
   bracket character changes, and the latest run wins, hand-set ticks included. The panel shows them as
   ✅ met, ❌ failed, 🌓 partly, 🔍 unverified, ⬜ open — a colored count line, then each criterion not met.
   A scratchpad with only `[ ]` and `[x]` boxes counts as before.
+
+A step is done only when its work is complete. Implement (or Implement Green) stays in progress (🔄,
+with `n/total`) until `Steps completed` (`Cycles completed`) reaches its total with no step blocked, and
+`Next:` says to continue it, or which blocked steps to clear first when only those are left. A Test or
+Review written on an incomplete build, or before a later build status, stays in progress until it is
+run again.
 
 Status is either *confirmed* — what a skill wrote (`Steps completed: X of Y`, `Blocked steps`) — or
 *inferred*, shown dim with a `~`: a plan step whose `**Files**` were edited this session. A skill's own

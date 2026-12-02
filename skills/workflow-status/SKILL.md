@@ -32,6 +32,13 @@ Scan the scratchpad for these status sections and determine what's done:
 | `## Documentation Status`   | `/workflow-document`              |
 | `## Release`                | `/workflow-release`               |
 
+A section means the step ran, not that it is complete. Show these 🔄, not ✅:
+
+- `## Implementation Status` or `## Implement Green Status` (the later one) while `Steps completed`
+  (`Cycles completed`) is short of its total, or `Blocked steps` names any step.
+- `## Test Status` and `## Code Review` while that build is incomplete, or when a build status was
+  written after them: they are stale until run again.
+
 ### 3. Detect workflow mode
 
 - If the plan has `**Mode**: TDD` → TDD workflow
@@ -70,4 +77,4 @@ Use these icons:
 
 ### 6. Suggest next step
 
-Based on the last completed step and workflow mode, suggest the logical next command. If something needs attention (failed review, blocked steps, open questions), prioritize that over moving forward.
+Based on the last completed step and workflow mode, suggest the logical next command. If something needs attention (failed review, blocked steps, a step still 🔄, open questions), prioritize that over moving forward.

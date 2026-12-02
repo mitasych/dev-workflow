@@ -44,6 +44,11 @@ export type Snapshot = {
   mode: Mode | null
   /** Workflow steps whose scratchpad section exists. */
   present: StepId[]
+  /**
+   * Present steps that are not complete: a build step short of its total or with a blocked step,
+   * and a Test or Review on an incomplete build or written before the latest build section.
+   */
+  partial: StepId[]
   /** Latest Code Review `**Verdict**` that no later fixes, test, document or release section answers. */
   verdict: string | null
   /** The latest Acceptance Criteria checkboxes, in scratchpad order. */

@@ -261,6 +261,31 @@ describe('parseScratchpad', () => {
     expect(now).toEqual(was)
   })
 
+  test('partial lists the present steps that are not complete', () => {
+    const status = (done: number, blocked = 'none') =>
+      `\n## Implementation Status\n\n**Steps completed**: ${done} of 3\n**Blocked steps**: ${blocked}\n`
+    const after = '\n## Test Status\n\nok\n\n## Code Review\n\n**Verdict**: ✅ Approve\n'
+    const partial = (md: string) => parseScratchpad(md).partial
+
+    for (const md of [dw2, dw3, dw4, mid]) expect(parseScratchpad(md).partial).toEqual([])
+    expect(parseScratchpad(tdd).partial).toEqual(['implement-green'])
+    expect(partial(mid + status(1))).toEqual(['implement'])
+    expect(partial(mid + status(3))).toEqual([])
+    expect(partial(mid + status(1) + status(3))).toEqual([])
+    expect(partial(mid + status(2, '3'))).toEqual(['implement'])
+    expect(partial(mid + status(1) + after)).toEqual(['implement', 'test', 'review'])
+    expect(partial(mid + status(3) + after)).toEqual([])
+    expect(partial(mid + status(3) + after + status(3))).toEqual(['test', 'review'])
+    expect(partial(`${mid}\n## Implementation Status\n\n**Completed**: today\n`)).toEqual([])
+  })
+
+  test('Test (Red) and Refactor are never partial, whatever the build', () => {
+    const md = `${tdd}\n## Refactor Status\n\nok\n`
+
+    expect(parseScratchpad(md).present).toEqual(expect.arrayContaining(['test-red', 'refactor']))
+    expect(parseScratchpad(md).partial).toEqual(['implement-green'])
+  })
+
   test('falls back to empty values and never throws on odd input', () => {
     expect(parseScratchpad('')).toEqual(emptySnapshot())
     expect(parseScratchpad('no headings at all')).toEqual(emptySnapshot())

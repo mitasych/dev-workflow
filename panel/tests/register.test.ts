@@ -542,6 +542,25 @@ test('the band marks done, current, failed and pending steps', async ($, on) => 
   }
 })
 
+test('the band shows a partial build as current, and a Test written on it as pending', async ($, on) => {
+  const status = '\n## Implementation Status\n\n**Steps completed**: 1 of 3\n**Blocked steps**: none\n'
+  world(on, { [SCRATCH]: `${mid}${status}\n## Test Status\n\nok\n` })
+  mock.clock(on)
+  await $.session.start(START)
+
+  const ui = await $.ui.mount({
+    plugin: 'dev-workflow',
+    surface: 'terminal',
+    component: 'AbovePrompt',
+    props: { hasSurvey: false, isWorking: false, maxRows: 6, bodyColumns: 120, scroll: { offset: 0, bodyRows: 6 }, view: {} },
+    viewport: { columns: 120, rows: 40 },
+  })
+
+  for (const mark of ['✓clarify', '✓plan', '▸implement 1/3', '·test', '·review']) {
+    expect(await ui.find({ type: 'Text', text: mark })).toBeDefined()
+  }
+})
+
 test('/workflow-panel in a narrow fullscreen terminal asks for width', async ($, on) => {
   world(on, { [SCRATCH]: mid })
   mock.clock(on)

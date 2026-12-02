@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-02 Aleksandr Mitasov <mitasych@gmail.com>
+
+### Fixed
+
+- The status panel no longer shows Implement ✅ after a partial run. With `/workflow-implement` or
+  `/workflow-implement-green` on part of the plan (`Steps completed: 4 of 10`), the step stays in
+  progress (🔄, `4/10`) until every step is done and none is blocked, and `Next:` says to continue it.
+  When only blocked steps are left, `Next:` names them instead.
+- Test and Review no longer show ✅ when they ran on an incomplete build, or before a later build
+  status. They stay in progress until run again.
+- `/workflow-status` follows the same rule.
+
+### Changed
+
+- In the band above the prompt, a partial step that is not the current one reads `·`, like a step not
+  yet started; the panel row still shows 🔄.
+
 ## [1.16.0] - 2026-12-02 Aleksandr Mitasov <mitasych@gmail.com>
 
 ### Added

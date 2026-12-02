@@ -30,6 +30,7 @@ export const emptySnapshot = (): Snapshot => ({
   branch: null,
   mode: null,
   present: [],
+  partial: [],
   verdict: null,
   criteria: [],
   plan: [],
@@ -134,18 +135,40 @@ const planItems = (plan: Section | undefined, sections: readonly Section[]): Pla
   return items
 }
 
-const writtenProgress = (sections: readonly Section[]): Written | null => {
-  const found = ['## Implementation Status', '## Implement Green Status']
-    .map(h => lastOf(sections, h))
-    .filter((s): s is Section => s !== undefined)
-    .sort((a, b) => sections.indexOf(b) - sections.indexOf(a))[0]
-  if (!found) return null
+const BUILD_STEPS = WORKFLOW_STEPS.filter(d => d.id === 'implement' || d.id === 'implement-green')
+
+type Build = { id: StepId; section: Section }
+
+/** The later of the two build status sections. */
+const latestBuild = (sections: readonly Section[]): Build | undefined =>
+  BUILD_STEPS.flatMap(({ id, heading }) => {
+    const section = lastOf(sections, heading)
+    return section ? [{ id, section }] : []
+  }).sort((a, b) => sections.indexOf(b.section) - sections.indexOf(a.section))[0]
+
+const writtenProgress = (build: Build | undefined): Written | null => {
+  if (!build) return null
   const counts = /(\d+)\s+of\s+(\d+)/.exec(
-    field(found.lines, 'Steps completed') ?? field(found.lines, 'Cycles completed') ?? '',
+    field(build.section.lines, 'Steps completed') ?? field(build.section.lines, 'Cycles completed') ?? '',
   )
   if (!counts) return null
-  const blocked = blockedSteps(field(found.lines, 'Blocked steps') ?? '')
+  const blocked = blockedSteps(field(build.section.lines, 'Blocked steps') ?? '')
   return { done: Number(counts[1]), total: Number(counts[2]), blocked }
+}
+
+// Mirrors the partial rule in skills/workflow-status/SKILL.md. Keep the two in step.
+const partialSteps = (sections: readonly Section[], build: Build | undefined, written: Written | null): StepId[] => {
+  if (!build) return []
+  const short = written !== null && (written.done < written.total || written.blocked.length > 0)
+  const at = sections.indexOf(build.section)
+  const out: StepId[] = short ? [build.id] : []
+  for (const id of ['test', 'review'] as const) {
+    const heading = WORKFLOW_STEPS.find(d => d.id === id)?.heading
+    if (!heading) continue
+    const latest = lastOf(sections, heading)
+    if (latest && (short || sections.indexOf(latest) < at)) out.push(id)
+  }
+  return out
 }
 
 const FINDING = /^\s*[-*]\s+\[([CWS]\d+)\]\s+(.+)$/
@@ -233,6 +256,9 @@ export const parseScratchpad = (md: string): Snapshot => {
         ),
     )
 
+  const build = safe(() => latestBuild(sections), undefined)
+  const written = safe(() => writtenProgress(build), empty.written)
+
   return {
     key: [source, title, branch].map(t => KEY.exec(t ?? '')?.[0]).find(Boolean) ?? null,
     title,
@@ -245,7 +271,8 @@ export const parseScratchpad = (md: string): Snapshot => {
     verdict: review && !isAnswered(review) ? field(review.lines, 'Verdict') : null,
     criteria: safe(() => criteria(sections), empty.criteria),
     plan: safe(() => planItems(plan, sections), empty.plan),
-    written: safe(() => writtenProgress(sections), empty.written),
+    written,
+    partial: safe(() => partialSteps(sections, build, written), empty.partial),
     findings: safe(() => findings(sections), empty.findings),
   }
 }

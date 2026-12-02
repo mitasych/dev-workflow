@@ -115,6 +115,121 @@ describe('deriveView', () => {
     expect([v.currentId, v.progress]).toEqual(['implement', ' 0/3'])
   })
 
+  describe('partial runs', () => {
+    const status = (done: number, extra = '', total = 3) =>
+      `\n## Implementation Status\n\n**Steps completed**: ${done} of ${total}\n**Blocked steps**: none${extra}\n`
+    const row = (v: ReturnType<typeof deriveView>, id: string) => v.steps.find(s => s.id === id)
+
+    test('a build short of its total is in progress, with the count and a next step that continues it', () => {
+      const v = deriveView(parseScratchpad(mid + status(1)), [], null)
+
+      expect([row(v, 'implement')?.icon, row(v, 'implement')?.detail]).toEqual(['🔄', '1/3'])
+      expect([v.currentId, v.next]).toEqual(['implement', '/workflow-implement'])
+    })
+
+    test('a complete build is done', () => {
+      const v = deriveView(parseScratchpad(mid + status(3)), [], null)
+
+      expect(row(v, 'implement')?.icon).toBe('✅')
+      expect(v.next).toBe('/workflow-test')
+    })
+
+    test('a later, complete status turns a partial build done', () => {
+      const v = deriveView(parseScratchpad(mid + status(1) + status(3)), [], null)
+
+      expect(row(v, 'implement')?.icon).toBe('✅')
+    })
+
+    test('a blocked step keeps the build in progress and its row ❌', () => {
+      const md = `${mid}\n## Implementation Status\n\n**Steps completed**: 2 of 3\n**Blocked steps**: 3\n`
+      const v = deriveView(parseScratchpad(md), [], null)
+
+      expect([row(v, 'implement')?.icon, row(v, 'implement')?.detail]).toEqual(['🔄', '2/3'])
+      expect(v.plan.map(r => r.icon)).toEqual(['✅', '✅', '❌'])
+    })
+
+    test('with only blocked steps left, Next names them instead of continuing', () => {
+      const status2 = (done: number, blocked: string) =>
+        `\n## Implementation Status\n\n**Steps completed**: ${done} of 3\n**Blocked steps**: ${blocked}\n`
+      const stuck = deriveView(parseScratchpad(mid + status2(1, '2, 3')), [], null)
+      const open = deriveView(parseScratchpad(mid + status2(1, '3')), [], null)
+
+      expect(stuck.next).toBe('Implement blocked on step 2, 3 — unblock, then /workflow-implement')
+      expect(open.next).toBe('/workflow-implement')
+    })
+
+    test('a Test and a Review written on an incomplete build are in progress', () => {
+      const md = `${mid + status(1)}\n## Test Status\n\nok\n\n## Code Review\n\n**Verdict**: ✅ Approve\n`
+      const v = deriveView(parseScratchpad(md), [], null)
+
+      expect(icons(v).slice(2, 5)).toEqual(['🔄 implement', '🔄 test', '🔄 review'])
+      expect(v.next).toBe('/workflow-implement')
+    })
+
+    test('a build written after a Test makes it stale until it is run again', () => {
+      const md = `${mid + status(3)}\n## Test Status\n\nok\n${status(3)}`
+      const v = deriveView(parseScratchpad(md), [], null)
+
+      expect([row(v, 'implement')?.icon, row(v, 'test')?.icon]).toEqual(['✅', '🔄'])
+      expect(v.next).toBe('/workflow-test')
+    })
+
+    test('a Test written after the build is done', () => {
+      const v = deriveView(parseScratchpad(`${mid + status(3)}\n## Test Status\n\nok\n`), [], null)
+
+      expect(row(v, 'test')?.icon).toBe('✅')
+    })
+
+    test('a status with no readable count leaves the build done', () => {
+      const v = deriveView(parseScratchpad(`${mid}\n## Implementation Status\n\n**Completed**: today\n`), [], null)
+
+      expect(row(v, 'implement')?.icon).toBe('✅')
+    })
+
+    test('TDD: Implement (Green) is in progress, Test (Red) stays done', () => {
+      const v = deriveView(parseScratchpad(tdd), [], null)
+
+      expect([row(v, 'test-red')?.icon, row(v, 'implement-green')?.icon]).toEqual(['✅', '🔄'])
+      expect(v.next).toBe('Implement (Green) blocked on cycle 3 — unblock, then /workflow-implement-green')
+    })
+
+    test('a release closes the issue even on a partial build', () => {
+      const v = deriveView(parseScratchpad(`${mid + status(1)}\n## Release\n\n**Version**: none\n`), [], null)
+
+      expect([v.currentId, v.next]).toEqual([null, null])
+    })
+
+    test('a rejected review stays ❌ on a partial build', () => {
+      const md = `${mid + status(1)}\n## Code Review\n\n**Verdict**: ❌ Request changes\n`
+      const v = deriveView(parseScratchpad(md), [], null)
+
+      expect(row(v, 'review')?.icon).toBe('❌')
+      expect(v.next).toContain('re-run /workflow-review')
+    })
+
+    test('the running skill stays current when an earlier step is partial', () => {
+      const md = `${mid + status(3)}\n## Test Status\n\nok\n${status(3)}`
+      const v = deriveView(parseScratchpad(md), [], 'review')
+
+      expect([row(v, 'test')?.icon, row(v, 'review')?.icon]).toEqual(['🔄', '🔄'])
+      expect([v.currentId, v.next]).toEqual(['review', '/workflow-test'])
+    })
+
+    test('the running skill is not its own next step', () => {
+      const v = deriveView(parseScratchpad(mid + status(1)), [], 'implement')
+
+      expect(v.next).toBe('/workflow-test')
+    })
+
+    test('a snapshot kept from before the field renders as it did', () => {
+      const old = parseScratchpad(mid + status(1)) as Partial<ReturnType<typeof parseScratchpad>>
+      delete old.partial
+      const v = deriveView(old as Parameters<typeof deriveView>[0], [], null)
+
+      expect(row(v, 'implement')?.icon).toBe('✅')
+    })
+  })
+
   test('lists the criteria not met, worst first and in scratchpad order within a state', () => {
     const md = [
       '# Issue: x',

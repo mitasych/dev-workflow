@@ -87,17 +87,21 @@ export const deriveView = (
 ): View => {
   const edits = new Set(editedPaths.map(norm))
   const present = new Set(snap.present)
+  // A snapshot kept from before this field lacks it.
+  const partial = new Set(snap.partial ?? [])
   const rejected = snap.verdict?.startsWith('❌') ?? false
 
   const steps: StepRow[] = WORKFLOW_STEPS.filter(d => snap.mode === null || d.modes.includes(snap.mode)).map(d => {
     const icon: Icon =
       d.id === 'review' && present.has('review') && rejected
         ? '❌'
-        : present.has(d.id)
-          ? '✅'
-          : active === d.id
-            ? '🔄'
-            : '⬜'
+        : partial.has(d.id)
+          ? '🔄'
+          : present.has(d.id)
+            ? '✅'
+            : active === d.id
+              ? '🔄'
+              : '⬜'
     const noun = snap.mode === 'tdd' ? 'cycles' : 'steps'
     const detail =
       d.id === 'plan' && snap.plan.length > 0
@@ -111,11 +115,22 @@ export const deriveView = (
   const plan = planRows(snap, edits)
   // A release closes the issue, whatever steps it skipped on the way.
   const isReleased = present.has('release')
+  // The running skill is current even when an earlier step is partial.
   const current = isReleased
     ? undefined
-    : (steps.find(s => s.icon === '🔄') ?? steps.find(s => s.icon === '⬜' || s.icon === '❌'))
-  const pending = isReleased ? undefined : steps.find(s => s.icon === '⬜')
+    : (steps.find(s => s.id === active && s.icon === '🔄') ??
+      steps.find(s => s.icon === '🔄') ??
+      steps.find(s => s.icon === '⬜' || s.icon === '❌'))
+  // A partial step is next to run again, unless its skill is the one running.
+  const pending = isReleased
+    ? undefined
+    : steps.find(s => s.icon === '⬜' || (partial.has(s.id) && s.id !== active))
   const command = WORKFLOW_STEPS.find(d => d.id === pending?.id)?.command
+  // Only blocked steps are left, so running the build again cannot finish it.
+  const w = snap.written
+  const stuck =
+    pending !== undefined && BUILD_STEPS.includes(pending.id) && partial.has(pending.id) &&
+    w !== null && w.blocked.length > 0 && w.done + w.blocked.length >= w.total
 
   let progress = ''
   if (current && BUILD_STEPS.includes(current.id) && plan.length > 0) {
@@ -140,6 +155,8 @@ export const deriveView = (
       ? null
       : rejected
         ? 'Review requested changes — fix them, then re-run /workflow-review'
-        : (command ?? null),
+        : stuck
+          ? `${pending.label} blocked on ${pending.id === 'implement-green' ? 'cycle' : 'step'} ${w.blocked.join(', ')} — unblock, then ${command}`
+          : (command ?? null),
   }
 }
