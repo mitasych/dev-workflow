@@ -73,13 +73,14 @@ Note which cycle is green before moving to the next.
 
 ### 5. Update scratchpad
 
-After all cycles are green, update `.workflow/current-issue.md`:
+After the cycles you ran are green (or if stopped early), write the status to `.workflow/current-issue.md`:
 
 ```markdown
 ## Implement Green Status
 
 **Completed**: <date>
-**Cycles completed**: <X of Y>
+**Cycles completed**: <cycle numbers> (<X> of <Y>)
+**Blocked steps**: <comma-separated cycle numbers, or "none">
 **All tests passing**: yes | no
 
 ### Changes Made
@@ -93,6 +94,19 @@ After all cycles are green, update `.workflow/current-issue.md`:
 - <any problems encountered>
 - (none if clean)
 ```
+
+`**Blocked steps**` holds only cycle numbers: the status panel reads the leading numbers. Put the
+reason for each blocked cycle under `### Issues`.
+
+`**Cycles completed**` lists every plan cycle done so far, earlier runs included, as plain numbers
+(`1, 2, 3`, never a range; `none` when there are none). Y is the plan's cycle count, not this run's
+scope, and X is how many cycles are listed. The status panel marks exactly the listed cycles.
+
+Keep one status section. A later run reads the existing `## Implement Green Status` first, adds its
+cycles to the list and its entries to `### Changes Made` and `### Issues`, replaces `### Test Results`
+with this run's, and drops from `**Blocked steps**` any cycle now done. It then deletes the old section
+(its heading up to the next `##` heading) and appends the new one at the end of the file: the panel
+treats a Test or Review written before the status as out of date.
 
 Create a `.gitignore` file within the `.workflow` directory containing a single line `*`, if such a file does not already exist.
 

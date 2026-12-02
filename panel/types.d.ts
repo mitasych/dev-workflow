@@ -34,8 +34,14 @@ export type Criterion = {
   state: CriterionState
 }
 
-/** Progress a skill wrote itself: "X of Y" plus the blocked step numbers. */
-export type Written = { done: number; total: number; blocked: number[] }
+/** Progress a skill wrote itself: "X of Y" or a list of done steps, plus the blocked step numbers. */
+export type Written = {
+  done: number
+  total: number
+  blocked: number[]
+  /** The step numbers the skill listed as done; absent for the count-only format. */
+  completed?: number[]
+}
 
 export type Snapshot = {
   key: string | null

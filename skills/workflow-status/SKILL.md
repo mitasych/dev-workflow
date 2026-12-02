@@ -34,8 +34,10 @@ Scan the scratchpad for these status sections and determine what's done:
 
 A section means the step ran, not that it is complete. Show these 🔄, not ✅:
 
-- `## Implementation Status` or `## Implement Green Status` (the later one) while `Steps completed`
-  (`Cycles completed`) is short of its total, or `Blocked steps` names any step.
+- `## Implementation Status` or `## Implement Green Status` (the later one) while the steps listed
+  under `Steps completed` (`Cycles completed`) are fewer than the plan's steps (the stated Y when no
+  plan is read), or `Blocked steps` names any step. The listed numbers are the steps done; a status
+  with only `X of Y` means the first X.
 - `## Test Status` and `## Code Review` while that build is incomplete, or when a build status was
   written after them: they are stale until run again.
 

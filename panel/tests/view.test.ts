@@ -230,6 +230,119 @@ describe('deriveView', () => {
     })
   })
 
+  describe('step lists', () => {
+    const plan = (n: number) =>
+      Array.from({ length: n }, (_, i) => `### Step ${i + 1}: s${i + 1}\n- **Action**: Do ${i + 1}.\n- **Files**: \`src/f${i + 1}.ts\` — modify\n`)
+    const head = (n: number) => `# Issue: x\n\n## Implementation Plan\n\n**Mode**: Regular\n\n${plan(n).join('\n')}`
+    const status = (list: string, blocked = 'none') =>
+      `\n## Implementation Status\n\n**Steps completed**: ${list}\n**Blocked steps**: ${blocked}\n`
+    const ten = (md: string) => deriveView(parseScratchpad(head(10) + md), [], null)
+    const rows = (v: ReturnType<typeof deriveView>) => v.plan.map(r => r.icon).join('')
+    const impl = (v: ReturnType<typeof deriveView>) => v.steps.find(s => s.id === 'implement')
+
+    test('runs of 1-4, then 5-6, then 7, each rewriting the section, add up to 7/10', () => {
+      const first = ten(status('1, 2, 3, 4 (4 of 10)'))
+      const second = ten(status('1, 2, 3, 4, 5, 6 (6 of 10)'))
+      const third = ten(status('1, 2, 3, 4, 5, 6, 7 (7 of 10)'))
+
+      expect(impl(first)?.detail).toBe('4/10')
+      expect(impl(second)?.detail).toBe('6/10')
+      expect([impl(third)?.detail, impl(third)?.icon, rows(third)]).toEqual(['7/10', '🔄', '✅✅✅✅✅✅✅⬜⬜⬜'])
+    })
+
+    test('a lone step 5 ticks step 5, not step 1', () => {
+      const v = ten(status('5 (1 of 10)'))
+
+      expect([impl(v)?.icon, impl(v)?.detail, rows(v)]).toEqual(['🔄', '1/10', '⬜⬜⬜⬜✅⬜⬜⬜⬜⬜'])
+    })
+
+    test('steps that are not next to each other keep their gap', () => {
+      const v = ten(status('1, 2, 3, 4, 6 (5 of 10)'))
+
+      expect([impl(v)?.detail, rows(v)]).toEqual(['5/10', '✅✅✅✅⬜✅⬜⬜⬜⬜'])
+    })
+
+    test('a count with no list still ticks the first steps', () => {
+      expect(rows(ten(status('4 of 10')))).toBe('✅✅✅✅⬜⬜⬜⬜⬜⬜')
+    })
+
+    test('the plan gives the total, so a run-sized Y does not read as complete', () => {
+      const v = ten(status('1, 2, 3, 4 (4 of 4)'))
+
+      expect([impl(v)?.icon, impl(v)?.detail]).toEqual(['🔄', '4/10'])
+    })
+
+    test('a list with no plan takes its total from Y', () => {
+      const v = deriveView(parseScratchpad(`# Issue: x\n${status('1, 2 (2 of 5)')}`), [], null)
+
+      expect(impl(v)?.detail).toBe('2/5')
+    })
+
+    test('a step listed as done and as blocked counts as done', () => {
+      const v = ten(status('1, 2, 3 (3 of 10)', '3'))
+
+      expect(rows(v)).toBe('✅✅✅⬜⬜⬜⬜⬜⬜⬜')
+    })
+
+    test('the list wins over a count that disagrees', () => {
+      expect(impl(ten(status('1, 2, 3 (4 of 10)')))?.detail).toBe('3/10')
+    })
+
+    test('a list of every step with none blocked completes the build', () => {
+      const v = ten(status('1, 2, 3, 4, 5, 6, 7, 8, 9, 10 (10 of 10)'))
+
+      expect([impl(v)?.icon, impl(v)?.detail]).toEqual(['✅', '10/10'])
+      expect(v.next).toBe('/workflow-test')
+    })
+
+    test('an empty list is zero done; duplicates and steps outside the plan are ignored', () => {
+      expect(impl(ten(status('none (0 of 10)')))?.detail).toBe('0/10')
+      expect(impl(ten(status('2, 2, 11, 3 (4 of 10)')))?.detail).toBe('2/10')
+    })
+
+    test('a list that cannot be read falls back to the count', () => {
+      expect(rows(ten(status('first, second (2 of 10)')))).toBe('✅✅⬜⬜⬜⬜⬜⬜⬜⬜')
+      expect(rows(ten(status('1-4 (4 of 10)')))).toBe('✅✅✅✅⬜⬜⬜⬜⬜⬜')
+    })
+
+    test('TDD cycles: a listed cycle and a blocked one', () => {
+      const md = `${tdd.slice(0, tdd.indexOf('## Implement Green Status'))}## Implement Green Status\n\n**Cycles completed**: 1 (1 of 3)\n**Blocked steps**: 3\n`
+      const v = deriveView(parseScratchpad(md), [], null)
+
+      expect(v.plan.map(r => r.icon)).toEqual(['✅', '⬜', '❌'])
+      expect(v.steps.find(s => s.id === 'implement-green')?.detail).toBe('1/3')
+    })
+
+    test('TDD: cycles 1 and 3 listed with cycle 2 blocked', () => {
+      const md = `${tdd.slice(0, tdd.indexOf('## Implement Green Status'))}## Implement Green Status\n\n**Cycles completed**: 1, 3 (2 of 3)\n**Blocked steps**: 2\n`
+      const v = deriveView(parseScratchpad(md), [], null)
+      const green = v.steps.find(s => s.id === 'implement-green')
+
+      expect(v.plan.map(r => r.icon)).toEqual(['✅', '❌', '✅'])
+      expect([green?.icon, green?.detail]).toEqual(['🔄', '2/3'])
+      expect(v.next).toBe('Implement (Green) blocked on cycle 2 — unblock, then /workflow-implement-green')
+    })
+
+    test('the band count follows the listed steps', () => {
+      expect(ten(status('5, 6 (2 of 10)')).progress).toBe(' 2/10')
+    })
+
+    test('a rewritten status placed after a Test makes that Test stale', () => {
+      const all = '1, 2, 3, 4, 5, 6, 7, 8, 9, 10 (10 of 10)'
+      const v = ten(`${status(all)}\n## Test Status\n\nok\n${status(all)}`)
+
+      expect(v.steps.find(s => s.id === 'test')?.icon).toBe('🔄')
+    })
+
+    test('a snapshot kept from before the list renders by count', () => {
+      const old = parseScratchpad(head(10) + status('5 (1 of 10)'))
+      delete old.written?.completed
+      const v = deriveView(old, [], null)
+
+      expect(rows(v)).toBe('✅⬜⬜⬜⬜⬜⬜⬜⬜⬜')
+    })
+  })
+
   test('lists the criteria not met, worst first and in scratchpad order within a state', () => {
     const md = [
       '# Issue: x',

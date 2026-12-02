@@ -171,14 +171,19 @@ and Copilot do not read it; the skills work there unchanged, without the panel.
   A scratchpad with only `[ ]` and `[x]` boxes counts as before.
 
 A step is done only when its work is complete. Implement (or Implement Green) stays in progress (🔄,
-with `n/total`) until `Steps completed` (`Cycles completed`) reaches its total with no step blocked, and
-`Next:` says to continue it, or which blocked steps to clear first when only those are left. A Test or
-Review written on an incomplete build, or before a later build status, stays in progress until it is
-run again.
+with `n/total`) until every plan step is listed under `Steps completed` (`Cycles completed`) with no
+step blocked, and `Next:` says to continue it, or which blocked steps to clear first when only those
+are left. A Test or Review written on an incomplete build, or before a later build status, stays in
+progress until it is run again.
 
-Status is either *confirmed* — what a skill wrote (`Steps completed: X of Y`, `Blocked steps`) — or
+Status is either *confirmed* — what a skill wrote (`Steps completed: 1, 2, 3, 4 (4 of 10)`, `Blocked steps`) — or
 *inferred*, shown dim with a `~`: a plan step whose `**Files**` were edited this session. A skill's own
 status replaces the guess once written. Edits made through `Bash`, or outside the session, aren't seen.
+
+The list names the steps done, so building the plan in several runs (steps 1-4, then 5-6, then `--step 7`)
+adds up: each run rewrites the one status section with every step done so far. The total is the plan's
+step count when the plan parses, else the `Y` in the status. A status that only says `X of Y` (older
+scratchpads) still ticks the first X steps.
 
 Where an organization manages Claude Code, hooks on `skill.prompt` only run for plugins the organization
 lists, so the panel then refreshes from file edits and a 3-second poll instead of on skill start.

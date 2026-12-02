@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-02 Aleksandr Mitasov <mitasych@gmail.com>
+
+### Fixed
+
+- The status panel counts a plan built in several runs correctly. Building steps 1-4, then 5-6, then
+  `--step 7` now shows `7/10` with exactly those steps ticked; a lone `--step 5` ticks step 5, not
+  step 1. The total is the plan's step count, so a status that only counts its own run (`4 of 4`) no
+  longer reads as complete.
+
+### Changed
+
+- `/workflow-implement` and `/workflow-implement-green` now write which steps are done:
+  `**Steps completed**: 1, 2, 3, 4 (4 of 10)` (`**Cycles completed**` for TDD). The list holds every
+  step done so far, and a later run rewrites the one status section and appends it at the end of the
+  file, keeping the earlier run's changes and issues. A status that only says `X of Y` still reads as
+  before, ticking the first X steps.
+
+### Added
+
+- `/workflow-implement-green` writes `**Blocked steps**`, so a blocked cycle shows ❌ and keeps the
+  step in progress, as in the regular path. It also writes a status after a stopped or `--cycle` run.
+
 ## [1.16.1] - 2026-12-02 Aleksandr Mitasov <mitasych@gmail.com>
 
 ### Fixed

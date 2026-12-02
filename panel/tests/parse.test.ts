@@ -6,6 +6,7 @@ import dw3 from './fixtures/dw3'
 import dw4 from './fixtures/dw4'
 import mid from './fixtures/mid'
 import tdd from './fixtures/tdd'
+import templates from './fixtures/templates'
 
 const blocked = (value: string) =>
   parseScratchpad(`# Issue: x\n## Implementation Status\n\n**Steps completed**: 1 of 14\n**Blocked steps**: ${value}\n`)
@@ -284,6 +285,40 @@ describe('parseScratchpad', () => {
 
     expect(parseScratchpad(md).present).toEqual(expect.arrayContaining(['test-red', 'refactor']))
     expect(parseScratchpad(md).partial).toEqual(['implement-green'])
+  })
+
+  test('reads a status that lists its steps: list, bracketed count, blocked', () => {
+    const written = (value: string, blocked = 'none') =>
+      parseScratchpad(`# Issue: x\n## Implementation Status\n\n**Steps completed**: ${value}\n**Blocked steps**: ${blocked}\n`)
+        .written
+
+    expect(written('1, 2, 3, 4 (4 of 10)')).toEqual({ done: 4, total: 10, blocked: [], completed: [1, 2, 3, 4] })
+    expect(written('Steps 3 and 5 (2 of 8)', '7')).toEqual({ done: 2, total: 8, blocked: [7], completed: [3, 5] })
+    expect(written('none (0 of 6)')).toEqual({ done: 0, total: 6, blocked: [], completed: [] })
+    expect(written('4 of 10')).toEqual({ done: 4, total: 10, blocked: [] })
+    expect(written('1-4 (4 of 10)')).toEqual({ done: 4, total: 10, blocked: [] })
+    expect(written('1, 2')).toBeNull()
+    expect(written('4')).toBeNull()
+  })
+
+  test('reads a status filled in from the skills\' own templates', () => {
+    const fill = (tpl: string, list: string, x: number, blocked: string) =>
+      tpl
+        .replace('<step numbers>', list)
+        .replace('<cycle numbers>', list)
+        .replace('<X>', String(x))
+        .replace('<Y>', '3')
+        .replace(/<comma-separated (?:step|cycle) numbers, or "none">/, blocked)
+    const implement = fill(templates.implement, '1, 3', 2, '2')
+    const green = fill(templates.green, '1, 3', 2, '2')
+
+    expect(parseScratchpad(mid + implement).written).toEqual({ done: 2, total: 3, blocked: [2], completed: [1, 3] })
+    expect(parseScratchpad(tdd.slice(0, tdd.indexOf('## Implement Green Status')) + green).written).toEqual({
+      done: 2,
+      total: 3,
+      blocked: [2],
+      completed: [1, 3],
+    })
   })
 
   test('falls back to empty values and never throws on odd input', () => {

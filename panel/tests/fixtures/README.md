@@ -20,3 +20,25 @@ PY
 ```
 
 `mid.ts` and `tdd.ts` are hand-written.
+
+`templates.ts` holds the two status blocks exactly as `skills/workflow-implement/SKILL.md` and
+`skills/workflow-implement-green/SKILL.md` print them, placeholders unfilled, so a test can fill them
+the way a skill would and check the parser reads the result. `claude plugin test` cannot read a
+`SKILL.md`, so this copy goes stale silently: **regenerate it whenever either template changes**.
+
+```bash
+python3 - <<'PY'
+import json, re
+def block(path, heading):
+    md = open(path).read()
+    for m in re.finditer(r'```markdown\n(.*?)```', md, re.S):
+        if m.group(1).startswith(heading):
+            return m.group(1)
+    raise SystemExit(f'no {heading} block in {path}')
+out = {'implement': block('skills/workflow-implement/SKILL.md', '## Implementation Status'),
+       'green': block('skills/workflow-implement-green/SKILL.md', '## Implement Green Status')}
+head = ('// The status templates of workflow-implement and workflow-implement-green, placeholders unfilled.\n'
+        '// Regenerate with the script in panel/tests/fixtures/README.md.\n')
+open('panel/tests/fixtures/templates.ts', 'w').write(head + 'export default ' + json.dumps(out, indent=2, ensure_ascii=False) + '\n')
+PY
+```

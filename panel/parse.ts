@@ -85,14 +85,20 @@ const field = (lines: readonly string[], name: string): string | null => {
 // Only the leading list names steps: a note after it can hold dates, versions or names with digits.
 // Each item may repeat the word: "Steps: 3", "step 3, step 5", "#3"; "3, 5, and 7" is one list.
 // Every `\s*` is followed by a non-space token, so a run of spaces splits one way only.
-const BLOCKED_ITEM = String.raw`\s*(?:(?:steps?|cycles?)\b:?\s*)?(?:#\s*)?\d+`
-const BLOCKED_LIST = new RegExp(
-  String.raw`^(${BLOCKED_ITEM}(?:\s*(?:,(?:\s*and\b)?|&|\band\b)${BLOCKED_ITEM})*)`,
-  'i',
-)
+const LIST_ITEM = String.raw`\s*(?:(?:steps?|cycles?)\b:?\s*)?(?:#\s*)?\d+`
+const LIST = String.raw`${LIST_ITEM}(?:\s*(?:,(?:\s*and\b)?|&|\band\b)${LIST_ITEM})*`
+const BLOCKED_LIST = new RegExp(`^(${LIST})`, 'i')
+// A done list is followed by its bracketed count, so "4 of 10", "4" and "1-4 (4 of 10)" are no list.
+const DONE_LIST = new RegExp(String.raw`^(?:none|(${LIST}))\s*\(`, 'i')
 
 const blockedSteps = (text: string): number[] =>
   /^none/i.test(text) ? [] : (BLOCKED_LIST.exec(text)?.[1]?.match(/\d+/g) ?? []).map(Number)
+
+/** The step numbers of a `**Steps completed**` list, or null when the value holds no list. */
+const doneSteps = (text: string): number[] | null => {
+  const m = DONE_LIST.exec(text)
+  return m ? (m[1]?.match(/\d+/g) ?? []).map(Number) : null
+}
 
 const lastOf = (sections: readonly Section[], heading: string): Section | undefined =>
   [...sections].reverse().find(s => startsWithHeading(s.heading, heading))
@@ -146,17 +152,33 @@ const latestBuild = (sections: readonly Section[]): Build | undefined =>
     return section ? [{ id, section }] : []
   }).sort((a, b) => sections.indexOf(b.section) - sections.indexOf(a.section))[0]
 
-const writtenProgress = (build: Build | undefined): Written | null => {
+/** `planNumbers` are the plan's step numbers: they give the total, and the list keeps only steps the plan has. */
+const writtenProgress = (build: Build | undefined, planNumbers: readonly number[]): Written | null => {
   if (!build) return null
-  const counts = /(\d+)\s+of\s+(\d+)/.exec(
-    field(build.section.lines, 'Steps completed') ?? field(build.section.lines, 'Cycles completed') ?? '',
-  )
-  if (!counts) return null
+  const text = field(build.section.lines, 'Steps completed') ?? field(build.section.lines, 'Cycles completed') ?? ''
+  const listed = doneSteps(text)
+  const counts = /(\d+)\s+of\s+(\d+)/.exec(text)
+  const total = planNumbers.length || (counts ? Number(counts[2]) : NaN)
   const blocked = blockedSteps(field(build.section.lines, 'Blocked steps') ?? '')
-  return { done: Number(counts[1]), total: Number(counts[2]), blocked }
+
+  if (listed) {
+    if (Number.isNaN(total)) return null
+    const completed = [...new Set(listed)]
+      .filter(n => planNumbers.length === 0 || planNumbers.includes(n))
+      .sort((a, b) => a - b)
+    return {
+      done: completed.length,
+      total,
+      blocked: blocked.filter(n => !completed.includes(n)),
+      completed,
+    }
+  }
+  if (!counts) return null
+  return { done: Number(counts[1]), total, blocked }
 }
 
-// Mirrors the partial rule in skills/workflow-status/SKILL.md. Keep the two in step.
+// Mirrors the partial rule in skills/workflow-status/SKILL.md. Keep the two in step. `done` is the
+// listed steps' count when the status lists them, else its X.
 const partialSteps = (sections: readonly Section[], build: Build | undefined, written: Written | null): StepId[] => {
   if (!build) return []
   const short = written !== null && (written.done < written.total || written.blocked.length > 0)
@@ -256,8 +278,16 @@ export const parseScratchpad = (md: string): Snapshot => {
         ),
     )
 
+  const items = safe(() => planItems(plan, sections), empty.plan)
   const build = safe(() => latestBuild(sections), undefined)
-  const written = safe(() => writtenProgress(build), empty.written)
+  const written = safe(
+    () =>
+      writtenProgress(
+        build,
+        items.map(i => i.n),
+      ),
+    empty.written,
+  )
 
   return {
     key: [source, title, branch].map(t => KEY.exec(t ?? '')?.[0]).find(Boolean) ?? null,
@@ -270,7 +300,7 @@ export const parseScratchpad = (md: string): Snapshot => {
     ),
     verdict: review && !isAnswered(review) ? field(review.lines, 'Verdict') : null,
     criteria: safe(() => criteria(sections), empty.criteria),
-    plan: safe(() => planItems(plan, sections), empty.plan),
+    plan: items,
     written,
     partial: safe(() => partialSteps(sections, build, written), empty.partial),
     findings: safe(() => findings(sections), empty.findings),

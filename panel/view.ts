@@ -65,12 +65,14 @@ const planRows = (snap: Snapshot, edits: ReadonlySet<string>): PlanRow[] => {
   const items = [...snap.plan].sort((a, b) => a.n - b.n)
   // What a skill wrote always wins over what the edits suggest.
   if (snap.written) {
-    let left = snap.written.done
+    const { done, blocked, completed } = snap.written
+    // A listed status names its steps; a bare count ticks the first ones.
+    let left = done
     return items.map(({ n, title, brief }) => {
-      if (snap.written?.blocked.includes(n)) return { n, title, brief, icon: '❌', inferred: false }
-      const done = left > 0
-      if (done) left -= 1
-      return { n, title, brief, icon: done ? '✅' : '⬜', inferred: false }
+      if (blocked.includes(n)) return { n, title, brief, icon: '❌', inferred: false }
+      const isDone = completed ? completed.includes(n) : left > 0
+      if (!completed && isDone) left -= 1
+      return { n, title, brief, icon: isDone ? '✅' : '⬜', inferred: false }
     })
   }
   return items.map(({ n, title, brief, files }) => {
