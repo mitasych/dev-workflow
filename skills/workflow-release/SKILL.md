@@ -1,8 +1,8 @@
 ---
 name: workflow-release
-description: "Workflow Step 7/8: changelog commit, optional SemVer bump and tag, and push"
-argument-hint: "[major | minor | patch] [--no-bump] [--no-tag] [--dry-run]"
-allowed-tools: Bash(git add:*), Bash(git status:*), Bash(git commit:*), Bash(git tag:*), Bash(git log:*), Bash(git push:*), Bash(git diff:*), Bash(cat:*), Bash(grep:*), Bash(ls:*)
+description: "Workflow Step 7/8: changelog commit, optional SemVer bump and tag, optional push"
+argument-hint: "[major | minor | patch] [--no-bump] [--no-tag] [--push | --no-push] [--dry-run]"
+allowed-tools: Bash(git add:*), Bash(git status:*), Bash(git commit:*), Bash(git tag:*), Bash(git log:*), Bash(git push:*), Bash(git config --get:*), Bash(git branch --show-current), Bash(git remote), Bash(git diff:*), Bash(cat:*), Bash(grep:*), Bash(ls:*)
 model: sonnet
 disable-model-invocation: true
 ---
@@ -10,7 +10,7 @@ disable-model-invocation: true
 # Release
 
 You are performing the final step of the development workflow: **Commit & Tag**.
-The version bump and the tag are both optional.
+The version bump, the tag and the push are all optional.
 This follows a **single-commit + amend flow** to keep the release as one clean commit.
 
 Never add a `Made-with` line. A `Co-authored-by` line only as section 3 Step 4 asks.
@@ -31,7 +31,7 @@ Three runs are allowed. A tag without a bump is not one of them.
 | **bump, no tag** | new | no |
 | **no bump** | none | no |
 
-**First, reject a contradiction.** If a bump type (`major`, `minor`, `patch`) comes with `--no-bump`, stop before reading or changing anything: say that the two conflict and ask for the command again with one of them.
+**First, reject a contradiction.** If a bump type (`major`, `minor`, `patch`) comes with `--no-bump`, or `--push` with `--no-push`, stop before reading or changing anything: say that the two conflict and ask for the command again with one of them.
 
 **How to ask a menu.** Where this skill says to ask a menu, use the client's question tool (in Claude Code, `AskUserQuestion`); without one, print the rows as a numbered list. Keep the rows in the order given, wait for the answer, and never choose for the developer. Ask every time, and record nothing.
 
@@ -42,6 +42,14 @@ Three runs are allowed. A tag without a bump is not one of them.
 - **Neither** → ask the menu `Bump the version?`:
   1. `Yes — bump the version`
   2. `No — commit the changelog under a date heading; no version, no tag`
+
+**Push or not:**
+
+- **Find the target.** `git branch --show-current`; empty is a detached HEAD: no push, no question, say why. Then the upstream: `git config --get branch.<name>.remote` and `git config --get branch.<name>.merge` (drop `refs/heads/`). Use it only when the remote is not `.` and the branch is `<name>` itself, as git's `push.default=simple` does; `<remote>/<name>` is the target. Otherwise there is no usable upstream; say why: a branch cut from `origin/develop` tracks `develop`, and pushing there would put the release on the base.
+- `--push` → push. `--no-push` → no push. **Neither** → ask the menu `Push to <remote>/<name>?`:
+  1. `Yes — push the commit, and the tag if one is created`
+  2. `No — keep the release local`
+- **No usable upstream** → the menu reads `Push <name>? It has no upstream yet.`, or, when it tracks another branch, `Push <name>? Its upstream <upstream> is another branch.` On **Yes**, or with `--push`, run `git remote` and ask which remote (`origin` first when it exists); the push goes to `<remote>/<name>`. It sets the upstream only when there was none; an existing one is left as is. No remote at all → no push, no question, say why.
 
 **No bump** → there is no tag either: do not ask about one, whether or not `--no-tag` was passed. Skip the rest of this section and section 2.
 
@@ -236,7 +244,7 @@ after the initial commit will never reach the message.
 
 - Ask the same questions as a real run; flags and arguments settle them the same way.
 
-- Show everything that **would** happen: the run (bump + tag | bump, no tag | no bump), the version or `none`, the assembled commit message from section 3, the changelog entry, and the tag or `none`.
+- Show everything that **would** happen: the run (bump + tag | bump, no tag | no bump), the version or `none`, the assembled commit message from section 3, the changelog entry, the tag or `none`, and the push (`<remote>/<name>`, with the tag when there is one, `sets upstream` when it does) or `none`. A dry run never runs `git push`.
 
 - Compose the changelog entry as section 5 describes but **display it instead of writing it** — a dry run must leave `CHANGELOG.md` untouched.
 
@@ -247,8 +255,8 @@ after the initial commit will never reach the message.
 - **REQUIRED — get the author first** (before writing any changelog text):
   
   ```bash
-  git config user.name
-  git config user.email
+  git config --get user.name
+  git config --get user.email
   ```
   
   Store these values. The author **must** appear inline on the version or date heading — never omit it.
@@ -286,7 +294,7 @@ after the initial commit will never reach the message.
 
 ### 6. Execute the single-commit + amend flow
 
-#### Step 1 — Approve the message and tag
+#### Step 1 — Approve the message, tag and push
 
 If a tag is wanted, check first that it is actually available:
 
@@ -309,7 +317,7 @@ Staged:  <n> file(s)
   <file list>
 Version: <version> | none
 Tag:     <tag> | none (<no bump | --no-tag | not chosen>)
-Push:    <yes, to <upstream> | no>
+Push:    <remote>/<name>[ + <tag>][ (sets upstream)] | no (<--no-push | not chosen | detached HEAD | no remote>)
 
 Commit this? (yes / edit / no)
 ```
@@ -320,7 +328,7 @@ Commit this? (yes / edit / no)
   they typed already *is* the subject, and re-wrapping it produces
   `chore(PROJ-123): chore(PROJ-123): …`. If the edit does not match a convention the repo
   enforces, say so once and take it anyway; the gate exists to give the developer the last word.
-- **no** → commit nothing and create no tag. Leave the staged changes staged and stop, so
+- **no** → commit nothing, create no tag and push nothing. Leave the staged changes staged and stop, so
   re-running picks up where this left off.
 
 This gate is the only chance to change the subject. Step 3 below amends with
@@ -365,6 +373,16 @@ Only if a tag is wanted. Otherwise create none, and say why: no bump, `--no-tag`
 git tag -a <tag> -m "v_<version>"
 ```
 
+#### Step 5 — Push
+
+Only if a push is wanted. Otherwise push nothing.
+
+```bash
+git push [-u] <remote> HEAD:<name> [refs/tags/<tag>]
+```
+
+`-u` only when the branch has no upstream at all; the tag only when Step 4 created one, written in full so a branch of the same name cannot shadow it. Both refs are named: `--follow-tags` would also push other annotated tags that were never part of this release. This step is last because an amend after a push would need a force-push. Never use `--force`.
+
 ### 7. Handle problems
 
 - **Uncommitted changes exist** — Stop. List the uncommitted files and ask whether to include them in a pre-release commit or stash them.
@@ -375,7 +393,7 @@ git tag -a <tag> -m "v_<version>"
 - **Version already released** — the version has a changelog heading but maybe no tag. The check
   in section 2 stops there.
 
-- **Push fails** — Report the error. Don't retry automatically.
+- **Push fails** — Report git's output, and say which refs landed (the commit, the tag) and which did not. Do not retry and never force. The commit and the tag stay. Print the `git push` command for what did not land: re-running this skill would cut a new release, not retry the push. Section 8 records `no`, or `partly (<refs that landed>)`.
 
 ### 8. Update scratchpad
 
@@ -387,7 +405,7 @@ Append to `.workflow/current-issue.md`, on every run. The `## Release` heading i
 **Version**: <version> | none
 **Date**: <date>
 **Tag**: <tag> | none
-**Pushed**: yes | no
+**Pushed**: yes | no | partly (<refs that landed>)
 
 ### Commit
 - `<sha short>` — <commit subject> (tagged <tag>)
@@ -405,7 +423,7 @@ Create a `.gitignore` file within the `.workflow` directory containing a single 
 ✅ Released v<version>                    (no bump: ✅ Committed changelog <date> (no version))
  Tag: <tag>                               (omit this line when there is no tag)
  Branch: <branch>
- Pushed: origin/<branch> + tags           (drop "+ tags" when there is no tag)
+ Pushed: <remote>/<name> + <tag>          (drop "+ <tag>" when there is no tag; "Pushed: no" when nothing was pushed; "Pushed: partly (<refs that landed>)" when only some landed)
 ```
 
 Print only the lines that apply, without the notes in parentheses on the right.

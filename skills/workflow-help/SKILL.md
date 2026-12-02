@@ -70,8 +70,9 @@ In Claude Code, a band above the prompt shows it live;
           Update README, CHANGELOG draft, docblocks, etc.
 
   Step 7  /workflow-release [major|minor|patch] [--no-bump]
-                            [--no-tag] [--dry-run]
-          CHANGELOG commit, push. SemVer bump and git tag
+                            [--no-tag] [--push|--no-push]
+                            [--dry-run]
+          CHANGELOG commit. SemVer bump, git tag and push
           are optional: it asks, unless a flag or the bump
           type settles it. No tag without a bump.
 
@@ -181,8 +182,8 @@ In Claude Code, a band above the prompt shows it live;
     Exit Plan mode before running /workflow-implement.
 
   • /workflow-release supports --dry-run to preview
-    the changelog, commit, and any version bump and tag
-    before executing anything.
+    the changelog, commit, and any version bump, tag
+    and push before executing anything.
 
   • Use --source <path|url|Obsidian note> on clarify
     and plan to attach extra context (docs, tickets, specs).
@@ -231,7 +232,7 @@ Use the table below as the source of truth:
 | `refactor` | Clean up code, keep tests green (TDD) | scratchpad + codebase | `## Refactor Status` | Sonnet | `review` |
 | `review` | AI code review | scratchpad + diff | `## Code Review` | **Opus** | `document` |
 | `document` | Update docs and CHANGELOG draft | scratchpad | `## Documentation Status` | Sonnet | `release` |
-| `release` | Changelog commit, optional version bump and tag, push — message and any tag approved by you before the commit | scratchpad + CHANGELOG + repo commit convention | `## Release` | Sonnet | — |
+| `release` | Changelog commit, optional version bump, tag and push — message and any tag approved by you before the commit | scratchpad + CHANGELOG + repo commit convention | `## Release` | Sonnet | — |
 | `status` | Show progress, suggest next step | scratchpad | _(read-only)_ | Sonnet | — |
 | `panel` | Live side panel of plan steps and review findings, beside an always-on band of workflow steps (`/workflow-panel`, Claude Code only; a right sidebar under `/tui fullscreen`) | scratchpad + this session's file edits | _(read-only)_ | — (mod, no model) | — |
 | `learn` | Verify understanding via Socratic teach-back | scratchpad + diff | `.workflow/learning.md` | **Opus** | — |

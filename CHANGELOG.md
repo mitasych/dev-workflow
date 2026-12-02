@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-02 Aleksandr Mitasov <mitasych@gmail.com>
+
+### Added
+
+- `/workflow-release` now pushes. It asks `Push to <remote>/<branch>?` on every run, and `--push` or
+  `--no-push` answer in advance; the two together are rejected. The approval step shows the push on
+  its `Push:` line, and a dry run shows it without pushing. The release commit is pushed, and the tag
+  too when one was created; a run with no tag pushes the branch only.
+- A branch with no upstream asks which remote to use and sets the upstream. A branch that tracks a
+  different branch, such as one cut from `origin/develop`, keeps that upstream and is pushed to its
+  own name, so a release never lands on the base branch.
+
+### Fixed
+
+- `/workflow-release` described a push in its description, approval step, failure note, scratchpad
+  and summary, but never ran one. The push is now a real step, run last, after the commit, any amend
+  and the tag. A failed push is reported with which parts landed, is not retried or forced, and the
+  retry command is printed; the scratchpad records `Pushed: yes`, `no` or `partly`.
+- `/workflow-release` now asks for only the read-only git commands it uses (`git config --get`,
+  `git branch --show-current`, `git remote`), and no longer lacks permission for the `git config`
+  call that reads the changelog author.
+
 ## [1.15.0] - 2026-12-01 Aleksandr Mitasov <mitasych@gmail.com>
 
 ### Added
