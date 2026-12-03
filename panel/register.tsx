@@ -73,13 +73,22 @@ const BAND = {
   done: { mark: '✓', color: 'success' },
   failed: { mark: '✗', color: 'error' },
   current: { mark: '▸', color: 'warning' },
+  partial: { mark: '◐', color: 'warning' },
   todo: { mark: '·', color: 'inactive' },
 } as const
 
 const SHORT: Partial<Record<StepId, string>> = { 'test-red': 'red', 'implement-green': 'green' }
 
 const bandState = (s: StepRow, currentId: StepId | null): keyof typeof BAND =>
-  s.icon === '✅' ? 'done' : s.icon === '❌' ? 'failed' : s.id === currentId ? 'current' : 'todo'
+  s.icon === '✅'
+    ? 'done'
+    : s.icon === '❌'
+      ? 'failed'
+      : s.id === currentId
+        ? 'current'
+        : s.icon === '🔄'
+          ? 'partial'
+          : 'todo'
 
 const findingIcon = (f: Finding): string =>
   f.state === 'fixed' ? '✅' : f.state === 'declined' ? '➖' : (SEVERITY[f.id.charAt(0)] ?? '•')

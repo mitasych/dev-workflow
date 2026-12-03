@@ -542,23 +542,47 @@ test('the band marks done, current, failed and pending steps', async ($, on) => 
   }
 })
 
-test('the band shows a partial build as current, and a Test written on it as pending', async ($, on) => {
+const bandMarks = async ($: Engine, marks: string[]) => {
+  const ui = await mountBand($)
+  const found = await Promise.all(marks.map(async text => [text, (await ui.find({ type: 'Text', text })) !== undefined] as const))
+  await ui.unmount()
+
+  return Object.fromEntries(found)
+}
+
+test('the band shows a partial build as current, and a Test written on it as partial', async ($, on) => {
   const status = '\n## Implementation Status\n\n**Steps completed**: 1 of 3\n**Blocked steps**: none\n'
   world(on, { [SCRATCH]: `${mid}${status}\n## Test Status\n\nok\n` })
   mock.clock(on)
   await $.session.start(START)
 
-  const ui = await $.ui.mount({
-    plugin: 'dev-workflow',
-    surface: 'terminal',
-    component: 'AbovePrompt',
-    props: { hasSurvey: false, isWorking: false, maxRows: 6, bodyColumns: 120, scroll: { offset: 0, bodyRows: 6 }, view: {} },
-    viewport: { columns: 120, rows: 40 },
-  })
+  const marks = ['✓clarify', '✓plan', '▸implement 1/3', '◐test', '·review']
+  expect(await bandMarks($, marks)).toEqual(Object.fromEntries(marks.map(m => [m, true])))
+})
 
-  for (const mark of ['✓clarify', '✓plan', '▸implement 1/3', '·test', '·review']) {
-    expect(await ui.find({ type: 'Text', text: mark })).toBeDefined()
-  }
+test('a release of one batch leaves the build current, and the steps run on it partial (DW-22)', async ($, on) => {
+  const status = '\n## Implementation Status\n\n**Steps completed**: 1 of 3\n**Blocked steps**: none\n'
+  const later = '\n## Test Status\n\nok\n\n## Code Review\n\n**Verdict**: ✅ Approve\n\n## Documentation Status\n\nok\n\n## Release\n\n**Version**: none\n'
+  world(on, { [SCRATCH]: mid + status + later })
+  mock.clock(on)
+  await $.session.start(START)
+
+  const marks = ['✓document', '✓release', '▸implement 1/3', '◐test', '◐review']
+  expect(await bandMarks($, marks)).toEqual(Object.fromEntries(marks.map(m => [m, true])))
+})
+
+test('the band draws a partial step in the warning color and a step not started in the inactive one (DW-22)', async ($, on) => {
+  const status = '\n## Implementation Status\n\n**Steps completed**: 1 of 3\n**Blocked steps**: none\n'
+  world(on, { [SCRATCH]: `${mid}${status}\n## Test Status\n\nok\n` })
+  mock.clock(on)
+  await $.session.start(START)
+
+  const ui = await mountBand($)
+  const color = async (text: string) => (await ui.find({ type: 'Text', text }))?.props.color
+  const colors = [await color('◐test'), await color('·review'), await color('▸implement 1/3')]
+  await ui.unmount()
+
+  expect(colors).toEqual(['warning', 'inactive', 'warning'])
 })
 
 test('/workflow-panel in a narrow fullscreen terminal asks for width', async ($, on) => {

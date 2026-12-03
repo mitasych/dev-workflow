@@ -115,8 +115,8 @@ export const deriveView = (
   })
 
   const plan = planRows(snap, edits)
-  // A release closes the issue, whatever steps it skipped on the way.
-  const isReleased = present.has('release')
+  // A release closes the issue unless it shipped one batch (`isReleased` in parse.ts). A snapshot kept from before the field lacks it.
+  const isReleased = snap.released ?? present.has('release')
   // The running skill is current even when an earlier step is partial.
   const current = isReleased
     ? undefined

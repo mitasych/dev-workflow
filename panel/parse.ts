@@ -31,6 +31,7 @@ export const emptySnapshot = (): Snapshot => ({
   mode: null,
   present: [],
   partial: [],
+  released: false,
   verdict: null,
   criteria: [],
   plan: [],
@@ -193,6 +194,21 @@ const partialSteps = (sections: readonly Section[], build: Build | undefined, wr
   return out
 }
 
+// Steps whose section after the latest release means more work on the issue.
+const WORK_STEPS = WORKFLOW_STEPS.filter(d => !['clarify', 'document', 'release'].includes(d.id))
+
+/** A release closes the issue, whatever steps it skipped (a release with only blocked steps left closes it),
+ *  unless it shipped one batch: the build still has steps neither done nor blocked, or a plan, build, test or
+ *  review section follows the release. */
+const isReleased = (sections: readonly Section[], written: Written | null): boolean => {
+  const release = lastOf(sections, '## Release')
+  if (!release) return false
+  if (written !== null && written.done + written.blocked.length < written.total) return false
+  return !sections
+    .slice(sections.indexOf(release) + 1)
+    .some(s => WORK_STEPS.some(d => startsWithHeading(s.heading, d.heading)))
+}
+
 const FINDING = /^\s*[-*]\s+\[([CWS]\d+)\]\s+(.+)$/
 
 /** The latest review's `[C1]`/`[W1]`/`[S1]` bullets, each settled by a later
@@ -303,6 +319,7 @@ export const parseScratchpad = (md: string): Snapshot => {
     plan: items,
     written,
     partial: safe(() => partialSteps(sections, build, written), empty.partial),
+    released: safe(() => isReleased(sections, written), empty.released),
     findings: safe(() => findings(sections), empty.findings),
   }
 }

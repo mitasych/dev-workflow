@@ -193,10 +193,80 @@ describe('deriveView', () => {
       expect(v.next).toBe('Implement (Green) blocked on cycle 3 — unblock, then /workflow-implement-green')
     })
 
-    test('a release closes the issue even on a partial build', () => {
-      const v = deriveView(parseScratchpad(`${mid + status(1)}\n## Release\n\n**Version**: none\n`), [], null)
+    const release = '\n## Release\n\n**Version**: none\n'
+
+    test('a release closes the issue when the steps left are blocked (DW-6)', () => {
+      const md = `${mid}\n## Implementation Status\n\n**Steps completed**: 1 of 3\n**Blocked steps**: 2, 3\n${release}`
+      const v = deriveView(parseScratchpad(md), [], null)
+
+      expect(row(v, 'implement')?.icon).toBe('🔄')
+      expect([v.currentId, v.next]).toEqual([null, null])
+    })
+
+    test('a release of one batch leaves the issue open while steps are unstarted (DW-22)', () => {
+      const idle = deriveView(parseScratchpad(mid + status(1) + release), [], null)
+      const running = deriveView(parseScratchpad(mid + status(1) + release), [], 'implement')
+
+      expect([idle.currentId, idle.progress, idle.next]).toEqual(['implement', ' 1/3', '/workflow-implement'])
+      expect([running.currentId, running.next]).toEqual(['implement', '/workflow-test'])
+    })
+
+    test('a release with no build section closes the issue (DW-22)', () => {
+      const v = deriveView(parseScratchpad(mid + release), [], null)
 
       expect([v.currentId, v.next]).toEqual([null, null])
+    })
+
+    test('a release over a build with no readable count closes the issue (DW-22)', () => {
+      const md = `${mid}\n## Implementation Status\n\n**Steps completed**: some\n${release}`
+      const v = deriveView(parseScratchpad(md), [], null)
+
+      expect([v.currentId, v.next]).toEqual([null, null])
+    })
+
+    test('TDD: a release of one batch leaves Implement (Green) current while it runs (DW-22)', () => {
+      const head = tdd.slice(0, tdd.indexOf('## Implement Green Status'))
+      const green = '## Implement Green Status\n\n**Cycles completed**: 1 (1 of 3)\n**Blocked steps**: none\n'
+      const md = head + green + release
+      const idle = deriveView(parseScratchpad(md), [], null)
+      const running = deriveView(parseScratchpad(md), [], 'implement-green')
+
+      expect([idle.currentId, idle.next]).toEqual(['implement-green', '/workflow-implement-green'])
+      expect(running.currentId).toBe('implement-green')
+    })
+
+    test('a snapshot kept from before the field lets any release close the issue (DW-22)', () => {
+      const snap = parseScratchpad(mid + status(1) + release)
+      const { released: _, ...old } = snap
+      const v = deriveView(old as typeof snap, [], null)
+
+      expect([v.currentId, v.next]).toEqual([null, null])
+    })
+
+    test('fixes and docs written after a release do not reopen the issue (DW-22)', () => {
+      const done = `${mid}\n## Implementation Status\n\n**Steps completed**: 1, 2, 3 (3 of 3)\n**Blocked steps**: none\n${release}`
+      const after = `${done}\n## Review Fixes\n\nW1 fixed\n\n## Documentation Status\n\nok\n`
+      const v = deriveView(parseScratchpad(after), [], null)
+
+      expect([v.currentId, v.next]).toEqual([null, null])
+    })
+
+    test('TDD: a Test (Red) written after a release reopens the issue (DW-22)', () => {
+      const head = tdd.slice(0, tdd.indexOf('## Implement Green Status'))
+      const green = '## Implement Green Status\n\n**Cycles completed**: 1, 2, 3 (3 of 3)\n**Blocked steps**: none\n'
+      const closed = deriveView(parseScratchpad(head + green + release), [], null)
+      const reopened = deriveView(parseScratchpad(`${head + green + release}\n## Test Red Status\n\nnext batch\n`), [], null)
+
+      expect([closed.currentId, closed.next]).toEqual([null, null])
+      // A Test (Red) after a complete Green leaves Green done, so the first step not started is next.
+      expect([reopened.currentId, reopened.next]).toEqual(['refactor', '/workflow-refactor'])
+    })
+
+    test('work written after a release reopens the issue, a complete build included (DW-22)', () => {
+      const v = deriveView(parseScratchpad(mid + status(1) + release + status(3)), [], null)
+
+      expect([row(v, 'implement')?.icon, row(v, 'test')?.icon, row(v, 'release')?.icon]).toEqual(['✅', '⬜', '✅'])
+      expect([v.currentId, v.next]).toEqual(['test', '/workflow-test'])
     })
 
     test('a rejected review stays ❌ on a partial build', () => {

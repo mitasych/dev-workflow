@@ -152,7 +152,7 @@ and Copilot do not read it; the skills work there unchanged, without the panel.
 
 - **Band** — always above the prompt while a scratchpad exists: the issue, then the workflow steps
   (Regular or TDD, per the plan's mode) as `✓clarify ✓plan ▸implement ~3/5 ·review …` — ✓ done,
-  ▸ current (with plan progress while building), ✗ failed, · pending (or a partial step that is not current). A band another mod draws beneath this
+  ▸ current (with plan progress while building), ◐ in progress but not current, ✗ failed, · not started. A band another mod draws beneath this
   one stays, under it. The reverse is up to that mod: one that draws its band without keeping what is
   beneath it hides this band whenever it loads above it.
 - **Panel** — `/workflow-panel` shows or hides the detail: acceptance-criteria progress (a count per
@@ -175,6 +175,11 @@ with `n/total`) until every plan step is listed under `Steps completed` (`Cycles
 step blocked, and `Next:` says to continue it, or which blocked steps to clear first when only those
 are left. A Test or Review written on an incomplete build, or before a later build status, stays in
 progress until it is run again.
+
+A release closes the issue, whatever steps it skipped, unless it shipped one batch: plan steps are still
+unbuilt (neither done nor blocked), or a plan, build, test or review section was written after it. An issue
+built and released in batches stays open: the band shows the build as current and `Next:` continues it. An
+issue released with only blocked steps left is closed, and its build keeps ◐: it is not complete.
 
 The review's verdict follows its findings: any Critical is ❌, Warnings without a Critical are ⚠️, and
 Suggestions only, or no findings, are ✅ (at most 3 suggestions are listed), which never calls for

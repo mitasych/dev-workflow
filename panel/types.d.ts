@@ -55,6 +55,8 @@ export type Snapshot = {
    * and a Test or Review on an incomplete build or written before the latest build section.
    */
   partial: StepId[]
+  /** A release closed the issue: no build steps are left unstarted, and no later work follows it. */
+  released: boolean
   /** Latest Code Review `**Verdict**` that no later fixes, test, document or release section answers. */
   verdict: string | null
   /** The latest Acceptance Criteria checkboxes, in scratchpad order. */
