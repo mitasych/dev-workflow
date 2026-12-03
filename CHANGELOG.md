@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-03 Aleksandr Mitasov <mitasych@gmail.com>
+
+### Changed
+
+- `/workflow-review` is built to finish in one or two passes instead of three or four.
+  - The verdict follows the findings: any Critical is ❌, Warnings without a Critical are ⚠️, and
+    Suggestions only (or none) are ✅, which never calls for another review. At most 3 suggestions are
+    listed, worst first. Anything that makes the code or a skill do the wrong thing is at least a Warning.
+  - A review lists every changed hunk, acceptance criterion and edge case with the reason it holds, so a
+    gap shows. A criterion only a run can settle is marked `[?]` ("needs a run") and does not hold the
+    verdict.
+  - A review records a snapshot of the working tree, untracked files included, without touching your
+    index, files or stash. A re-review settles each earlier finding by ID (fixed, not fixed, declined, or
+    fix introduced a problem), then reviews only what changed since that snapshot.
+  - The review diff is the whole change against the merge-base with the scratchpad's base branch, so
+    committed, staged, unstaged and untracked work are all read.
+- `/workflow-status` and `/workflow-help` describe the verdicts, and `/workflow-status` says to re-run
+  `/workflow-test` before re-reviewing Warnings.
+
+### Added
+
+- `/workflow-review --deep` starts three fresh reviewers (correctness and edge cases, consistency between
+  docs, skills and the panel parser, tests) and merges their findings after checking each one in the code.
+  Without a subagent tool it runs the single pass and says so.
+
 ## [1.17.0] - 2026-12-02 Aleksandr Mitasov <mitasych@gmail.com>
 
 ### Fixed

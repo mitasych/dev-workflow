@@ -21,10 +21,11 @@ PY
 
 `mid.ts` and `tdd.ts` are hand-written.
 
-`templates.ts` holds the two status blocks exactly as `skills/workflow-implement/SKILL.md` and
-`skills/workflow-implement-green/SKILL.md` print them, placeholders unfilled, so a test can fill them
-the way a skill would and check the parser reads the result. `claude plugin test` cannot read a
-`SKILL.md`, so this copy goes stale silently: **regenerate it whenever either template changes**.
+`templates.ts` holds the status blocks exactly as `skills/workflow-implement/SKILL.md`,
+`skills/workflow-implement-green/SKILL.md` and `skills/workflow-review/SKILL.md` (its `## Code Review`
+block) print them, placeholders unfilled, so a test can fill them the way a skill would and check the
+parser reads the result. `claude plugin test` cannot read a `SKILL.md`, so this copy goes stale
+silently: **regenerate it whenever one of the templates changes**.
 
 ```bash
 python3 - <<'PY'
@@ -36,8 +37,9 @@ def block(path, heading):
             return m.group(1)
     raise SystemExit(f'no {heading} block in {path}')
 out = {'implement': block('skills/workflow-implement/SKILL.md', '## Implementation Status'),
-       'green': block('skills/workflow-implement-green/SKILL.md', '## Implement Green Status')}
-head = ('// The status templates of workflow-implement and workflow-implement-green, placeholders unfilled.\n'
+       'green': block('skills/workflow-implement-green/SKILL.md', '## Implement Green Status'),
+       'review': block('skills/workflow-review/SKILL.md', '## Code Review')}
+head = ('// The status templates of workflow-implement, workflow-implement-green and workflow-review, placeholders unfilled.\n'
         '// Regenerate with the script in panel/tests/fixtures/README.md.\n')
 open('panel/tests/fixtures/templates.ts', 'w').write(head + 'export default ' + json.dumps(out, indent=2, ensure_ascii=False) + '\n')
 PY

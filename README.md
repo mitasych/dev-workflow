@@ -89,7 +89,7 @@ skills use `disable-model-invocation` — and dropping it would let an agent fir
 | 2 | `/workflow-plan [--tdd] [--source ...]` | Produce an ordered implementation plan |
 | 3 | `/workflow-implement` | Execute the plan step by step |
 | 4 | `/workflow-test` | Run the test suite |
-| 5 | `/workflow-review` | AI code review: correctness, style, edge cases |
+| 5 | `/workflow-review [--deep]` | AI code review: correctness, style, edge cases |
 | 6 | `/workflow-document` | Update README / CHANGELOG draft / docblocks |
 | 7 | `/workflow-release [major\|minor\|patch] [--no-bump] [--no-tag] [--push \| --no-push] [--dry-run]` | Changelog commit; SemVer bump, tag and push are optional (no tag without a bump) |
 
@@ -175,6 +175,13 @@ with `n/total`) until every plan step is listed under `Steps completed` (`Cycles
 step blocked, and `Next:` says to continue it, or which blocked steps to clear first when only those
 are left. A Test or Review written on an incomplete build, or before a later build status, stays in
 progress until it is run again.
+
+The review's verdict follows its findings: any Critical is ❌, Warnings without a Critical are ⚠️, and
+Suggestions only, or no findings, are ✅ (at most 3 suggestions are listed), which never calls for
+another review. It lists every changed hunk, criterion and edge case with the reason it holds, and
+records a snapshot of the working tree. A re-review settles the earlier findings by ID (a declined one
+stays declined), then reviews only what changed since that snapshot. `--deep` adds three fresh reviewers
+(correctness, consistency, tests) and a merge pass; without a subagent tool it runs the single pass.
 
 Status is either *confirmed* — what a skill wrote (`Steps completed: 1, 2, 3, 4 (4 of 10)`, `Blocked steps`) — or
 *inferred*, shown dim with a `~`: a plan step whose `**Files**` were edited this session. A skill's own

@@ -64,7 +64,9 @@ In Claude Code, a band above the prompt shows it live;
 
   Step 5  /workflow-review
           AI code review: correctness, style, edge cases.
-          Returns ✅ Approved or ❌ Changes requested.
+          Verdict by severity: ❌ critical, ⚠️ warnings,
+          ✅ suggestions only or none. A re-review checks
+          only what changed since the last one.
 
   Step 6  /workflow-document
           Update README, CHANGELOG draft, docblocks, etc.
@@ -184,6 +186,11 @@ In Claude Code, a band above the prompt shows it live;
   • /workflow-release supports --dry-run to preview
     the changelog, commit, and any version bump, tag
     and push before executing anything.
+
+  • /workflow-review supports --deep: three fresh
+    reviewers (correctness, consistency, tests) and a
+    merge pass. Without a subagent tool it runs the
+    single pass and says so.
 
   • Use --source <path|url|Obsidian note> on clarify
     and plan to attach extra context (docs, tickets, specs).

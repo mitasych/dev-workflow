@@ -321,6 +321,42 @@ describe('parseScratchpad', () => {
     })
   })
 
+  test('reads a review written from the skill\'s own template (DW-21)', () => {
+    const review = templates.review
+      .replace('<date>', '2026-12-03')
+      .replace('<verdict>', '⚠️ Approve with comments')
+      .replace('<sha from §1>', 'a1b2c3d')
+      .replace(/<H> hunks[^\n]*/, '9 hunks, 4 criteria, 3 edge cases — all with a reason')
+      .replace(/<re-review only[^\n]*>/, 'W1 fixed, W2 not fixed, W4 declined')
+      .replace(/<count>/g, '1')
+      .replace('- [C1] <title> — <file>\n- [W1] <title> — <file>', '- [W2] stale hint — view.ts\n- [W3] new gap — parse.ts')
+      .replace('- [S1] <title> — <file>', '- [S1] naming — parse.ts')
+    // Every placeholder filled: a template edit that a replace above misses fails here.
+    expect(review).not.toMatch(/<[^>\n]+>/)
+    const md = `${mid}\n${review}`
+    const s = parseScratchpad(md)
+
+    expect(s.verdict).toBe('⚠️ Approve with comments')
+    expect(s.findings).toEqual([
+      { id: 'W2', title: 'stale hint', state: 'open' },
+      { id: 'W3', title: 'new gap', state: 'open' },
+      { id: 'S1', title: 'naming', state: 'open' },
+    ])
+    expect(s.criteria).toEqual(parseScratchpad(mid).criteria)
+
+    const settled = `${md}\n## Review Fixes\n\n- [W2] fixed — view.ts\n- W3 declined — out of scope\n`
+    expect(parseScratchpad(settled).findings.map(f => f.state)).toEqual(['fixed', 'declined', 'open'])
+  })
+
+  test('a bracketed ID in a review field and a box in the review are neither a finding nor a criterion', () => {
+    const stray = '## Code Review\n\n**Verdict**: ✅ Approve\n**Earlier findings**: [W9] fixed\n- [x] Criterion 1 — guard at parse.ts:41\n\n### Optional suggestions\n- [S1] naming — parse.ts\n'
+    const s = parseScratchpad(`${mid}\n${stray}`)
+
+    expect(s.findings.map(f => f.id)).toEqual(['S1'])
+    expect(s.criteria).toEqual(parseScratchpad(mid).criteria)
+    expect(s.criteria.length).toBeGreaterThan(0)
+  })
+
   test('falls back to empty values and never throws on odd input', () => {
     expect(parseScratchpad('')).toEqual(emptySnapshot())
     expect(parseScratchpad('no headings at all')).toEqual(emptySnapshot())

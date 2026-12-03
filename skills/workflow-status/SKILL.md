@@ -73,6 +73,7 @@ Use these icons:
 ### 5. Add context where helpful
 
 - If `/workflow-review` verdict was ❌ → Show "Review requested changes, fix before continuing"
+- If `/workflow-review` verdict was ⚠️ → Show "Review has Warnings: fix them, re-run /workflow-test if this issue used it, then /workflow-review (it checks only what changed since)"
 - If `/workflow-implement` has blocked steps → Show which steps are blocked
 - If tests are failing → Show the count
 - If open questions remain from `/workflow-clarify` → Remind about them
